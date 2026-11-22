@@ -1,5 +1,9 @@
 on: [push]
 
+permissions:
+  id-token: write
+  contents: write
+
 jobs:
   # This workflow contains a single job called "build"
   build:
@@ -39,10 +43,15 @@ jobs:
           artifacts: "Dustin Toff Resume.pdf"
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Configure AWS credentials
+        if: github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::915290536872:role/resume.dustintoff.com-deploy
+          aws-region: us-east-1
+
       - name: Deploy
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        if: github.ref == 'refs/heads/main'
         run: |
           cp out/main.pdf "Dustin Toff Resume.pdf"
           ./deploy

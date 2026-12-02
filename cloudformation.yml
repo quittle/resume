@@ -5,15 +5,23 @@ Parameters:
     Type: String
     Description: Hash of the source files
 Resources:
-  CloudFrontOriginAccessIdentity:
-    Type: AWS::CloudFront::CloudFrontOriginAccessIdentity
+  CloudFrontOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
     Properties:
-      CloudFrontOriginAccessIdentityConfig:
-        Comment: resume.dustintoff.com
+      OriginAccessControlConfig:
+        Name: resume.dustintoff.com
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
   ResumeDustinToffComBucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: resume.dustintoff.com
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
   ResumeDustinToffComBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
@@ -21,12 +29,15 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          - Action:
-              - s3:GetObject
+          - Sid: AllowCloudFrontServicePrincipal
             Effect: Allow
-            Resource: !Join ["", [!GetAtt ResumeDustinToffComBucket.Arn, "/*"]]
             Principal:
-              CanonicalUser: !GetAtt CloudFrontOriginAccessIdentity.S3CanonicalUserId
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "arn:aws:s3:::${ResumeDustinToffComBucket}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}"
   S3UploadLambdaLayer:
     Type: AWS::Serverless::LayerVersion
     Properties:
@@ -40,7 +51,7 @@ Resources:
       Handler:
         s3-upload-custom-resource.handler # This is fixed and references a file provided by
         # this project and available in the Lambda layer.
-      Runtime: nodejs14.x
+      Runtime: nodejs26.x
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref ResumeDustinToffComBucket
@@ -55,17 +66,11 @@ Resources:
     Properties:
       DistributionConfig:
         Origins:
-          - DomainName: !GetAtt ResumeDustinToffComBucket.DomainName
+          - DomainName: !GetAtt ResumeDustinToffComBucket.RegionalDomainName
             Id: S3
+            OriginAccessControlId: !GetAtt CloudFrontOriginAccessControl.Id
             S3OriginConfig:
-              OriginAccessIdentity:
-                !Join [
-                  "",
-                  [
-                    "origin-access-identity/cloudfront/",
-                    !Ref CloudFrontOriginAccessIdentity,
-                  ],
-                ]
+              OriginAccessIdentity: ""
         Enabled: true
         DefaultRootObject: "index.html"
         Aliases:

@@ -10,6 +10,7 @@ Resources:
     Properties:
       OriginAccessControlConfig:
         Name: resume.dustintoff.com
+        Description: Origin access control for resume.dustintoff.com website
         OriginAccessControlOriginType: s3
         SigningBehavior: always
         SigningProtocol: sigv4
@@ -52,6 +53,9 @@ Resources:
         s3-upload-custom-resource.handler # This is fixed and references a file provided by
         # this project and available in the Lambda layer.
       Runtime: nodejs26.x
+      Description: Uploads resume.dustintoff.com website files to S3
+      Tags:
+        Name: resume.dustintoff.com
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref ResumeDustinToffComBucket
@@ -65,6 +69,7 @@ Resources:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
+        Comment: resume.dustintoff.com website
         Origins:
           - DomainName: !GetAtt ResumeDustinToffComBucket.RegionalDomainName
             Id: S3
@@ -89,6 +94,9 @@ Resources:
           AcmCertificateArn: !Ref ResumeDustinToffComCertificate
           MinimumProtocolVersion: TLSv1.2_2021
           SslSupportMethod: sni-only
+      Tags:
+        - Key: Name
+          Value: resume.dustintoff.com
   DomainName:
     Type: AWS::Route53::RecordSet
     Properties:
